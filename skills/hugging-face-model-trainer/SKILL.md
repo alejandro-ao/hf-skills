@@ -50,7 +50,7 @@ See `references/unsloth.md` for complete Unsloth documentation and `scripts/unsl
 
 When assisting with training jobs:
 
-1. **ALWAYS use `hf_jobs()` MCP tool** - Submit jobs using `hf_jobs("uv", {...})`, NOT bash `trl-jobs` commands. The `script` parameter accepts Python code directly. Do NOT save to local files unless the user explicitly requests it. Pass the script content as a string to `hf_jobs()`. If user asks to "train a model", "fine-tune", or similar requests, you MUST create the training script AND submit the job immediately using `hf_jobs()`.
+1. **ALWAYS use `hf_jobs()` MCP tool** - Submit jobs using `hf_jobs("uv", {...})`. If `hf_jobs()` is unavailable, do not switch to HF CLI fallback; guide the user to install/authenticate the Hugging Face MCP server first.
 
 2. **Always include Trackio** - Every training script should include Trackio for real-time monitoring. Use example scripts in `scripts/` as templates.
 
@@ -76,6 +76,18 @@ Before starting any training job, verify:
 - Token must have write permissions  
 - **MUST pass `secrets={"HF_TOKEN": "$HF_TOKEN"}` in job config** to make token available (the `$HF_TOKEN` syntax
   references your actual token value)
+
+### ✅ **MCP Server Availability**
+- This skill requires the Hugging Face MCP server for job submission.
+- If `hf_jobs()` is missing, install and authenticate the official Hugging Face MCP server, then retry.
+- **Claude Code install (OAuth login flow):**
+  - `claude mcp add hf-mcp-server -t http https://huggingface.co/mcp?login`
+  - Restart `claude` and complete authentication in the prompted flow.
+- **Claude Code install (token header):**
+  - `claude mcp add hf-mcp-server -t http https://huggingface.co/mcp -H "Authorization: Bearer <YOUR_HF_TOKEN>"`
+- Verify connectivity after setup:
+  - `hf_whoami()`
+  - `hf_jobs("ps")`
 
 ### ✅ **Dataset Requirements**
 - Dataset must exist on Hub or be loadable via `datasets.load_dataset()`
@@ -281,50 +293,7 @@ hub_repo_details(["uv-scripts/classification"], repo_type="dataset", include_rea
 
 **Popular collections:** ocr, classification, synthetic-data, vllm, dataset-creation
 
-### Approach 3: HF Jobs CLI (Direct Terminal Commands)
-
-When the `hf_jobs()` MCP tool is unavailable, use the `hf jobs` CLI directly.
-
-**⚠️ CRITICAL: CLI Syntax Rules**
-
-```bash
-# ✅ CORRECT syntax - flags BEFORE script URL
-hf jobs uv run --flavor a10g-large --timeout 2h --secrets HF_TOKEN "https://example.com/train.py"
-
-# ❌ WRONG - "run uv" instead of "uv run"
-hf jobs run uv "https://example.com/train.py" --flavor a10g-large
-
-# ❌ WRONG - flags AFTER script URL (will be ignored!)
-hf jobs uv run "https://example.com/train.py" --flavor a10g-large
-
-# ❌ WRONG - "--secret" instead of "--secrets" (plural)
-hf jobs uv run --secret HF_TOKEN "https://example.com/train.py"
-```
-
-**Key syntax rules:**
-1. Command order is `hf jobs uv run` (NOT `hf jobs run uv`)
-2. All flags (`--flavor`, `--timeout`, `--secrets`) must come BEFORE the script URL
-3. Use `--secrets` (plural), not `--secret`
-4. Script URL must be the last positional argument
-
-**Complete CLI example:**
-```bash
-hf jobs uv run \
-  --flavor a10g-large \
-  --timeout 2h \
-  --secrets HF_TOKEN \
-  "https://huggingface.co/user/repo/resolve/main/train.py"
-```
-
-**Check job status via CLI:**
-```bash
-hf jobs ps                        # List all jobs
-hf jobs logs <job-id>             # View logs
-hf jobs inspect <job-id>          # Job details
-hf jobs cancel <job-id>           # Cancel a job
-```
-
-### Approach 4: TRL Jobs Package (Simplified Training)
+### Approach 3: TRL Jobs Package (Simplified Training)
 
 The `trl-jobs` package provides optimized defaults and one-liner training.
 
@@ -342,7 +311,7 @@ trl-jobs sft \
 **When to use:** User working in terminal directly (not Claude Code context), quick local experimentation
 **Repository:** https://github.com/huggingface/trl-jobs
 
-⚠️ **In Claude Code context, prefer using `hf_jobs()` MCP tool (Approach 1) when available.**
+⚠️ **In Claude Code context, use `hf_jobs()` MCP tool (Approach 1). If unavailable, install/authenticate Hugging Face MCP server first.**
 
 ## Hardware Selection
 
@@ -706,7 +675,7 @@ Add to PEP 723 header:
 
 ## Key Takeaways
 
-1. **Submit scripts inline** - The `script` parameter accepts Python code directly; no file saving required unless user requests
+1. **Use MCP only for Jobs submission** - if `hf_jobs()` is unavailable, install/authenticate Hugging Face MCP server before proceeding
 2. **Jobs are asynchronous** - Don't wait/poll; let user check when ready
 3. **Always set timeout** - Default 30 min is insufficient; minimum 1-2 hours recommended
 4. **Always enable Hub push** - Environment is ephemeral; without push, all results lost
