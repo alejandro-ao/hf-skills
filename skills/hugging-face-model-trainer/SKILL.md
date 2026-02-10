@@ -52,11 +52,13 @@ When assisting with training jobs:
 
 1. **ALWAYS use `hf_jobs()` MCP tool** - Submit jobs using `hf_jobs("uv", {...})`. If `hf_jobs()` is unavailable, do not switch to HF CLI fallback; guide the user to install/authenticate the Hugging Face MCP server first.
 
-2. **Always include Trackio** - Every training script should include Trackio for real-time monitoring. Use example scripts in `scripts/` as templates.
+2. **Run auth and permissions preflight before expensive jobs** - Check authentication and permissions first. Verify token scopes include Jobs write permission to avoid 403 failures after script preparation.
 
-3. **Provide job details after submission** - After submitting, provide job ID, monitoring URL, estimated time, and note that the user can request status checks later.
+3. **Always include Trackio** - Every training script should include Trackio for real-time monitoring. Use example scripts in `scripts/` as templates.
 
-4. **Use example scripts as templates** - Reference `scripts/train_sft_example.py`, `scripts/train_dpo_example.py`, etc. as starting points.
+4. **Provide job details after submission** - After submitting, provide job ID, monitoring URL, estimated time, and note that the user can request status checks later.
+
+5. **Use example scripts as templates** - Reference `scripts/train_sft_example.py`, `scripts/train_dpo_example.py`, etc. as starting points.
 
 ## Local Script Dependencies
 
@@ -76,6 +78,10 @@ Before starting any training job, verify:
 - Token must have write permissions  
 - **MUST pass `secrets={"HF_TOKEN": "$HF_TOKEN"}` in job config** to make token available (the `$HF_TOKEN` syntax
   references your actual token value)
+- **Before long jobs, run a quick MCP probe to verify `job.write` permission**:
+  - `hf_whoami()`
+  - `hf_jobs("uv", {"script": "https://huggingface.co/datasets/mcp-tools/skills/raw/main/dataset_inspector.py", "script_args": ["--dataset", "trl-lib/Capybara", "--split", "train"], "flavor": "cpu-basic", "timeout": "15m"})`
+  - If you get `403 ... missing permissions: job.write`, rotate/re-login with a token that includes Jobs write permission
 
 ### ✅ **MCP Server Availability**
 - This skill requires the Hugging Face MCP server for job submission.
@@ -106,10 +112,11 @@ Before starting any training job, verify:
 ### Action Required
 
 **When user requests training:**
-1. **Create the training script** with Trackio included (use `scripts/train_sft_example.py` as template)
-2. **Submit immediately** using `hf_jobs()` MCP tool with script content inline - don't save to file unless user requests
-3. **Report submission** with job ID, monitoring URL, and estimated time
-4. **Wait for user** to request status checks - don't poll automatically
+1. **Run preflight checks first** (auth + permissions probe)
+2. **Create the training script** with Trackio included (use `scripts/train_sft_example.py` as template)
+3. **Submit immediately** using `hf_jobs("uv", {...})` with inline script content
+4. **Report submission** with job ID, monitoring URL, and estimated time
+5. **Wait for user** to request status checks - don't poll automatically
 
 ### Ground Rules
 - **Jobs run in background** - Submission returns immediately; training continues independently
@@ -611,6 +618,22 @@ See `references/training_patterns.md` for detailed examples including:
 
 **Note:** Default 30min is insufficient for real training. Minimum 1-2 hours.
 
+### Jobs Permission Errors (403)
+
+**Fix:**
+1. Check identity: `hf_whoami()`
+2. Run a quick CPU probe job to verify permissions before GPU job:
+   ```python
+   hf_jobs("uv", {
+       "script": "https://huggingface.co/datasets/mcp-tools/skills/raw/main/dataset_inspector.py",
+       "script_args": ["--dataset", "trl-lib/Capybara", "--split", "train"],
+       "flavor": "cpu-basic",
+       "timeout": "15m",
+   })
+   ```
+3. If error includes `missing permissions: job.write`, create/update token with Jobs write scope and re-login
+4. Retry submission only after preflight succeeds
+
 ### Hub Push Failures
 
 **Fix:**
@@ -638,6 +661,7 @@ Add to PEP 723 header:
 - Dataset format error → Validate with dataset inspector (see Dataset Validation section)
 - Import/module errors → Add PEP 723 header with dependencies, verify format
 - Authentication errors → Check `mcp__huggingface__hf_whoami()`, token permissions, secrets parameter
+- Jobs permission errors (403) → Run MCP preflight (`hf_whoami()` + CPU probe), verify token includes `job.write`
 
 **See:** `references/troubleshooting.md` for complete troubleshooting guide
 
@@ -677,11 +701,12 @@ Add to PEP 723 header:
 
 1. **Use MCP only for Jobs submission** - if `hf_jobs()` is unavailable, install/authenticate Hugging Face MCP server before proceeding
 2. **Jobs are asynchronous** - Don't wait/poll; let user check when ready
-3. **Always set timeout** - Default 30 min is insufficient; minimum 1-2 hours recommended
-4. **Always enable Hub push** - Environment is ephemeral; without push, all results lost
-5. **Include Trackio** - Use example scripts as templates for real-time monitoring
-6. **Offer cost estimation** - When parameters are known, use `scripts/estimate_cost.py`
-7. **Use UV scripts (Approach 1)** - Default to `hf_jobs("uv", {...})` with inline scripts; TRL maintained scripts for standard training; avoid bash `trl-jobs` commands in Claude Code
-8. **Use hf_doc_fetch/hf_doc_search** for latest TRL documentation
-9. **Validate dataset format** before training with dataset inspector (see Dataset Validation section)
-10. **Choose appropriate hardware** for model size; use LoRA for models >7B
+3. **Run auth + permission preflight first** - verify token and `job.write` before launching GPU jobs
+4. **Always set timeout** - Default 30 min is insufficient; minimum 1-2 hours recommended
+5. **Always enable Hub push** - Environment is ephemeral; without push, all results lost
+6. **Include Trackio** - Use example scripts as templates for real-time monitoring
+7. **Offer cost estimation** - When parameters are known, use `scripts/estimate_cost.py`
+8. **Use UV scripts (Approach 1)** - Default to `hf_jobs("uv", {...})` with inline scripts; TRL maintained scripts for standard training; avoid bash `trl-jobs` commands in Claude Code
+9. **Use hf_doc_fetch/hf_doc_search** for latest TRL documentation
+10. **Validate dataset format** before training with dataset inspector (see Dataset Validation section)
+11. **Choose appropriate hardware** for model size; use LoRA for models >7B
