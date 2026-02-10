@@ -37,6 +37,22 @@ from datasets import load_dataset
 from peft import LoraConfig
 from trl import SFTTrainer, SFTConfig
 
+PROJECT_NAME = "meaningful_project_name"
+RUN_NAME = "baseline-run"
+SPACE_ID = "username/trackio"
+
+# Explicit Trackio init ensures metrics are synced to a persistent Space.
+trackio.init(
+    project=PROJECT_NAME,
+    name=RUN_NAME,  # trackio.init uses `name`
+    space_id=SPACE_ID,
+    config={
+        "model": "Qwen/Qwen2.5-0.5B",
+        "dataset": "trl-lib/Capybara",
+        "epochs": 3,
+        "learning_rate": 2e-5,
+    },
+)
 
 # Load dataset
 print("📦 Loading dataset...")
@@ -85,8 +101,8 @@ config = SFTConfig(
 
     # Monitoring
     report_to="trackio",  # Integrate with Trackio
-    project="meaningful_project_name", # project name for the training name (trackio)
-    run_name="baseline-run", #Descriptive name for this training run
+    project=PROJECT_NAME, # project name for the training name (trackio)
+    run_name=RUN_NAME, # Descriptive name for this training run
 )
 
 # LoRA configuration
@@ -119,4 +135,4 @@ trainer.push_to_hub()
 trackio.finish()
 
 print("✅ Complete! Model at: https://huggingface.co/username/qwen-capybara-sft")
-print("📊 View metrics at: https://huggingface.co/spaces/username/trackio")
+print(f"📊 View metrics at: https://huggingface.co/spaces/{SPACE_ID}")
