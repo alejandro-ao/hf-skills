@@ -102,7 +102,7 @@ Before starting any training job, verify:
 - Size appropriate for hardware (Demo: 50-100 examples on t4-small; Production: 1K-10K+ on a10g-large/a100-large)
 
 ### ⚠️ **Critical Settings**
-- **Timeout must exceed expected training time** - Default 30min is TOO SHORT for most training. Minimum recommended: 1-2 hours. Job fails and loses all progress if timeout is exceeded.
+- **Timeout must exceed expected end-to-end job time** - Default 30min is TOO SHORT for most training. Include setup overhead (dependency install, dataset loading/tokenization, checkpoint upload, final Hub push, Trackio sync). For first runs on a new dataset/hardware combo, use a larger buffer.
 - **Hub push must be enabled** - Config: `push_to_hub=True`, `hub_model_id="username/model-name"`; Job: `secrets={"HF_TOKEN": "$HF_TOKEN"}`
 
 ## Asynchronous Job Guidelines
@@ -389,12 +389,14 @@ Before submitting:
 
 | Scenario | Recommended | Notes |
 |----------|-------------|-------|
-| Quick demo (50-100 examples) | 10-30 min | Verify setup |
-| Development training | 1-2 hours | Small datasets |
+| Quick demo (50-100 examples) | 30-60 min | Include dependency install and setup |
+| Development training | 2-3 hours | Small datasets with preprocessing |
+| Budget run on `t4-small` (5k-10k examples) | 3-4 hours | Include tokenization + upload overhead |
 | Production (3-7B model) | 4-6 hours | Full datasets |
 | Large model with LoRA | 3-6 hours | Depends on dataset |
 
-**Always add 20-30% buffer** for model/dataset loading, checkpoint saving, Hub push operations, and network delays.
+**Use at least 50% buffer for first runs** on a new dataset/hardware configuration.  
+After measuring real runtime for that setup, reduce to 30% buffer if stable.
 
 **On timeout:** Job killed immediately, all unsaved progress lost, must restart from beginning
 
@@ -635,7 +637,7 @@ See `references/training_patterns.md` for detailed examples including:
 
 **Fix:**
 1. Check logs for actual runtime: `hf_jobs("logs", {"job_id": "..."})`
-2. Increase timeout with buffer: `"timeout": "3h"` (add 30% to estimated time)
+2. Increase timeout with buffer: `"timeout": "3h"` (add 50% for first run, 30% for repeated stable runs)
 3. Or reduce training: lower `num_train_epochs`, use smaller dataset, enable `max_steps`
 4. Save checkpoints: `save_strategy="steps"`, `save_steps=500`, `hub_strategy="every_save"`
 
@@ -726,7 +728,7 @@ Add to PEP 723 header:
 1. **Use MCP only for Jobs submission** - if `hf_jobs()` is unavailable, install/authenticate Hugging Face MCP server before proceeding
 2. **Jobs are asynchronous** - Don't wait/poll; let user check when ready
 3. **Run auth + permission preflight first** - verify token and `job.write` before launching GPU jobs
-4. **Always set timeout** - Default 30 min is insufficient; minimum 1-2 hours recommended
+4. **Always set timeout** - Default 30 min is insufficient; include setup + upload overhead and use larger first-run buffer
 5. **Always enable Hub push** - Environment is ephemeral; without push, all results lost
 6. **Include Trackio** - Call `trackio.init(..., name=..., space_id=...)`, configure trainer with `report_to="trackio"`, and finish with `trackio.finish()`
 7. **Offer cost estimation** - When parameters are known, use `scripts/estimate_cost.py`
