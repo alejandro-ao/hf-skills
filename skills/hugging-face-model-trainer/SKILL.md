@@ -626,9 +626,11 @@ See `references/training_patterns.md` for detailed examples including:
 
 **Fix:**
 1. Validate first with dataset inspector:
-   ```bash
-   uv run https://huggingface.co/datasets/mcp-tools/skills/raw/main/dataset_inspector.py \
-     --dataset name --split train
+   ```python
+   hf_jobs("uv", {
+       "script": "https://huggingface.co/datasets/mcp-tools/skills/raw/main/dataset_inspector.py",
+       "script_args": ["--dataset", "name", "--split", "train"]
+   })
    ```
 2. Check output for compatibility markers (✓ READY, ✗ NEEDS MAPPING, ✗ INCOMPATIBLE)
 3. Apply mapping code from inspector output if needed
@@ -712,7 +714,7 @@ Add to PEP 723 header:
 - `scripts/convert_to_gguf.py` - Complete GGUF conversion script
 
 ### External Scripts
-- [Dataset Inspector](https://huggingface.co/datasets/mcp-tools/skills/raw/main/dataset_inspector.py) - Validate dataset format before training (use via `uv run` or `hf_jobs`)
+- [Dataset Inspector](https://huggingface.co/datasets/mcp-tools/skills/raw/main/dataset_inspector.py) - Validate dataset format before training (use via `hf_jobs`)
 
 ### External Links
 - [TRL Documentation](https://huggingface.co/docs/trl)
