@@ -484,6 +484,12 @@ hf_jobs("logs", {"job_id": "your-job-id"})
 
 **Remember:** Wait for user to request status checks. Avoid polling repeatedly.
 
+## Evaluation Jobs (Held-Out)
+
+Use `scripts/eval_sft_adapter_example.py` to evaluate a fine-tuned adapter on a held-out split and report `eval_loss` and perplexity.
+
+**Important:** `SFTTrainer` expects `train_dataset` during initialization. For eval-only workflows, pass the same held-out dataset to both `train_dataset` and `eval_dataset`, then call `trainer.evaluate()`.
+
 ## Dataset Validation
 
 **Validate dataset format BEFORE launching GPU training to prevent the #1 cause of training failures: format mismatches.**
@@ -699,6 +705,7 @@ Add to PEP 723 header:
 - `scripts/train_dpo_example.py` - Production DPO template
 - `scripts/train_grpo_example.py` - Production GRPO template
 - `scripts/unsloth_sft_example.py` - Unsloth text LLM training template (faster, less VRAM)
+- `scripts/eval_sft_adapter_example.py` - Evaluate SFT adapter on held-out split (eval loss + perplexity)
 - `scripts/estimate_cost.py` - Estimate time and cost (offer when appropriate)
 - `scripts/convert_to_gguf.py` - Complete GGUF conversion script
 
