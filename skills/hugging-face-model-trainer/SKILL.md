@@ -433,7 +433,9 @@ These scripts demonstrate proper Hub saving, Trackio integration, checkpoint man
 
 **Key points:**
 - Add `trackio` to dependencies
-- Configure trainer with `report_to="trackio" and run_name="meaningful_name"`
+- Initialize Trackio explicitly with `trackio.init(project=..., name=..., space_id=...)`
+- Configure trainer with `report_to="trackio"` and `run_name="meaningful_name"`
+- Call `trackio.finish()` after training/evaluation
 
 ### Trackio Configuration Defaults
 
@@ -444,6 +446,21 @@ These scripts demonstrate proper Hub saving, Trackio integration, checkpoint man
 - **Run naming**: Unless otherwise specified, name the run in a way the user will recognize (e.g., descriptive of the task, model, or purpose)
 - **Config**: Keep minimal - only include hyperparameters and model/dataset info
 - **Project Name**: Use a Project Name to associate runs with a particular Project 
+
+**Canonical setup snippet:**
+```python
+import trackio
+
+trackio.init(
+    project="my-project",
+    name="my-run",  # `trackio.init` uses `name`, not `run_name`
+    space_id="username/trackio",
+    config={"model": "Qwen/Qwen2.5-0.5B", "dataset": "my-dataset"},
+)
+
+# Trainer config still uses run_name:
+SFTConfig(report_to="trackio", project="my-project", run_name="my-run")
+```
 
 **User overrides:** If user requests specific trackio configuration (custom space, run naming, grouping, or additional config), apply their preferences instead of defaults.
 
@@ -704,7 +721,7 @@ Add to PEP 723 header:
 3. **Run auth + permission preflight first** - verify token and `job.write` before launching GPU jobs
 4. **Always set timeout** - Default 30 min is insufficient; minimum 1-2 hours recommended
 5. **Always enable Hub push** - Environment is ephemeral; without push, all results lost
-6. **Include Trackio** - Use example scripts as templates for real-time monitoring
+6. **Include Trackio** - Call `trackio.init(..., name=..., space_id=...)`, configure trainer with `report_to="trackio"`, and finish with `trackio.finish()`
 7. **Offer cost estimation** - When parameters are known, use `scripts/estimate_cost.py`
 8. **Use UV scripts (Approach 1)** - Default to `hf_jobs("uv", {...})` with inline scripts; TRL maintained scripts for standard training; avoid bash `trl-jobs` commands in Claude Code
 9. **Use hf_doc_fetch/hf_doc_search** for latest TRL documentation
